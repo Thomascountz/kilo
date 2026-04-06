@@ -1,0 +1,29 @@
+# .clang-format
+BasedOnStyle: LLVM
+
+# Match kilo's 2-space indentation
+IndentWidth: 2
+TabWidth: 2
+UseTab: Never
+
+# K&R brace style: opening brace on same line for everything,
+# including function definitions (unlike pure Allman style)
+BreakBeforeBraces: Attach
+
+# Pointer/reference alignment: int *p, not int* p
+# kilo uses "int *p" style (pointer binds to name, not type)
+PointerAlignment: Right
+
+# Reasonable line length for terminal editing
+ColumnLimit: 80
+
+# Keep short functions/blocks on one line? No — expand for readability
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: true
+
+# Space before function-call parens? No.
+SpaceBeforeParens: ControlStatements
+
+# One space after keywords (if, for, while, switch), not after function names
+# e.g.: if (c == 'q') vs read(...)  — this is already the default

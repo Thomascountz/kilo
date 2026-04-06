@@ -1,15 +1,55 @@
 ## Setup
+
 - `cc kilo.c -o kilo`: `-o` specifies the output file
 - Makefile syntax:
   - `foo: foo.c`: `foo` is what we want and it depends on `foo.c`
   - `$(CC)`: Make expands to `cc` by default
-  - `-Wall`: All warnings
+  - `-Wall`: Enables large set of common warnings
   - `-Wextra`: More warnings
-  - `-pedantic`: Even more warnings
+  - `-pedantic`: Non-standard C warnings
   - `-std=c99`: Use C99 standard
 - `make`
   - `make: 'foo' is up to date`: mtime of `foo` > `foo.c`
 - `kilo.c:1:9: warning: a function declaration without a prototype is deprecated in all versions of C [-Wstrict-prototypes]`
   - Warning from writing `int main()` instead of `int main(void)`
+
 ## Entering Raw Mode
--
+
+- `atexit()` from `<stdlib.h>`: registers a function to call when the program exits
+- `exit()` from `<stdlib.h>`: terminates the program with a status code (e.g. `-1` for error)
+- `perror()` from `<stdio.h>`: finds the error message corresponding to the current value of the global variable errno (intro(2)) and writes it, followed by a newline, to the standard error file descriptor.
+  - `errno` from `<errno.h>`: When a system call detects an error, it returns an integer value indicating failure (usually `-1`) and sets the variable `errno` accordingly. Successful calls never set `errno`; once set, it remains until another error occurs. It should only be examined after an error. 
+- `iscntrl()` from `<ctype.h>`: tests whether a char is a control character
+- `termios.h` (see: man termios)
+- Canonical mode ("cooked" mode): input is processed line-by-line. A line is delimited by `NL` (`\n`), `EOF` (`Ctrl-D`), or `EOL`. A read won't return until a full line is entered.
+- Noncanonical mode: input bytes are not assembled into lines. Reads are satisfied based on `VMIN`/`VTIME` instead of waiting for a line delimiter. Signals and other processing may still be active.
+- "Raw" mode: a completely unprocessed stream of bytes. No line buffering, no signals, no echoing, no character translation. Achieved by clearing all the relevant flags.
+  - I read something about `cfmakeraw()`, but it's not mentioned in the tutorial.
+- `struct termios`: holds terminal config flag fields as bitflags
+  - `c_iflag`: input modes
+    - `IXON`: enables start/stop output flow control. `STOP` (`Ctrl-S`) suspends output, `START` (`Ctrl-Q`) resumes it. These characters are consumed, not passed to the program.
+    - `ICRNL`: translates received `CR` (`\r`, `Ctrl-M`) into `NL` (`\n`) on input
+    - `BRKINT`: maps a break condition to `SIGINT`. Conventionally disabled for raw mode.
+    - `INPCK`: enables input parity checking. Conventionally disabled for raw mode.
+    - `ISTRIP`: strips the 8th bit from input bytes, forcing 7-bit ASCII. Conventionally disabled for raw mode.
+  - `c_oflag`: output modes
+    - `OPOST`: master switch for output processing. When unset, characters are transmitted as-is.
+    - `ONLCR`: maps `NL` (`\n`) to `CR-NL` (`\r\n`) on output. Usually the only output processing enabled by default.
+      - With this disabled, we must explicitly write `\r\n` via `printf()`.
+  - `c_cflag`: hardware control modes
+    - `CSIZE`: 2-bit field that controls how many data bits per character are sent over the line. 
+      - Values are `CS5` (`00`) to `CS8` (`11`). `CS8` gives the full byte. 
+      - Normally you'd clear the field first (`&= ~CSIZE`) then set the value (`|= CS8`), but since `CS8` sets both bits to `1`, the clear is redundant.
+  - `c_lflag`: local modes
+    - `ECHO`: when set, input characters are echoed back to the terminal
+    - `ICANON`: when set, enables canonical (line-by-line) input with erase/kill editing. When unset, reads are satisfied directly from the input queue (noncanonical mode).
+    - `ISIG`: when set, input is checked for `INTR` (`Ctrl-C`), `QUIT` (`Ctrl-\`), and `SUSP` (`Ctrl-Z`), and their corresponding signals are generated
+    - `IEXTEN`: when set, enables recognition of `LNEXT` (`Ctrl-V`) and `DISCARD` (`Ctrl-O`)
+  - `c_cc` (special characters): defines values for `EOF`, `KILL`, `INTR`, `LNEXT`, `VMIN`, `VTIME`, etc.
+    - `VMIN`: minimum number of bytes a `read()` must receive before returning. Only used in noncanonical mode.
+    - `VTIME`: read timeout in tenths of a second. Only used in noncanonical mode.
+- `tcgetattr(fd, &termios)`: reads current terminal attributes into a struct
+- `tcsetattr(fd, actions, &termios)`: applies modified terminal attributes
+  - `TCSAFLUSH`: waits for pending output to drain, discards unread input, then applies
+- `.clang-format`: configuration for `clangd` formatter
+- Escape codes: begin with a `27` byte (the esc key is `27`)
