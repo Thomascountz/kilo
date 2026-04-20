@@ -15,7 +15,7 @@ BreakBeforeBraces: Attach
 PointerAlignment: Right
 
 # Reasonable line length for terminal editing
-ColumnLimit: 80
+ColumnLimit: 120
 
 # Keep short functions/blocks on one line? No — expand for readability
 AllowShortFunctionsOnASingleLine: None
