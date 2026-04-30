@@ -60,25 +60,26 @@
 
 ## Raw Input & Output
 
-- Pointers: variables that hold memory addresses.
+- **Pointers: variables that hold memory addresses.**
   - `T *p`: declares `p` as a pointer to a value of type `T`.
-  - `&x` (address-of): yields the typed memory address of `x`. 
+  - `&x` (address-of): yields the typed memory address of `x`.
     - `x` must actually occupy memory (an "lvalue"), not be a literal or temporary expression.
   - `*p` (dereference): yields the value stored at the memory address that `p` points to.
-- Struct pointers:
+- **Struct pointers:**
   - `p->field` is shorthand for `(*p).field`, which dereferences `p` to get the struct it points to, then accesses the `field` member.
   - `&p->field` is shorthand for `&( (*p).field )`, which gets the _address_ of `field` within the struct, `p`.
-- Pointer arithmetic
+- **Pointer arithmetic**
   - In pointer arithmetic, `T *p` has type `T`, so `sizeof(*p)` is the size of a `T` in bytes.
   - `p + n` doesn't add `n` bytes to the address; it adds `n * sizeof(*p)` bytes
     - E.g., `char *p` has `sizeof(*p) == 1`, so `p + 1` adds 1 byte to the address, `p + 2` adds 2 bytes, etc.
-    - E.g.,`int *p` has `sizeof(*p) == 4` (on a 32-bit system), so `p + 1` adds 4 bytes to the address, `p + 2` adds 8 bytes, etc.
+    - E.g., `int *p` has `sizeof(*p) == 4` (typically), so `p + 1` adds 4 bytes to the address, `p + 2` adds 8 bytes, etc.
   - `p[n]` is shorthand for `*(p + n)`: indexing is just pointer arithmetic and dereference, always.
-- Aggregate initialization: `struct point p = {0, 5};` sets members by declaration order via a brace-enclosed list. 
+- Aggregate initialization: `struct point p = {0, 5};` sets members by declaration order via a brace-enclosed list.
   - Works through macros too (`#define P_INIT {0, 5}`), giving each call site a fresh value.
-- Out-parameters: C functions can only return one value, so the convention is to return `int` for success/error and write results through pointer args the caller passes in.
+- **Out-parameters:**
+  - C functions can only return one value, so the convention is to return `int` for success/error and write results through pointer args the caller passes in.
   - `int getWindowSize(int *rows, int *cols)`: caller declares `int r, c;` and passes `&r, &c`. The function writes via `*rows = val`.
-- Macros
+- **Macros**
   - `#define NAME value` (object-like macro): replaces every occurrence of `NAME` with `value` (no type, no memory, no scope)
   - `#define NAME(arg) (expr)` (function-like macro): call sites are rewritten to the expression inline
   - Wrap args and the whole expression in parens to avoid operator precedence surprises
@@ -90,7 +91,8 @@
   - `0 0 0 0 0 0 0 1` : `1` : `Ctrl-A` : `Ctrl` pulls bits 5, 6 low
 - `ssize_t write(int fildes, const void *buf, size_t nbyte);`: Attempts to write `nbyte` of data to the object referenced by the descriptor `fildes` from the buffer pointed to by `buf`.
   - Upon successful completion the number of bytes which were written is returned. Otherwise, a `-1` is returned and the global variable `errno` is set to indicate the error.
-- ANSI escape sequences: Standard escape codes are prefixed with Escape (`\x1b`) followed by opening square bracket (`[`) (CSI), followed by the command. The command is optionally preceded by parameters. Multiple parameters are delimited by a semi-colon (`;`)
+- **ANSI escape sequences:**
+  - Standard escape codes are prefixed with Escape (`\x1b`) followed by opening square bracket (`[`) (CSI), followed by the command. The command is optionally preceded by parameters. Multiple parameters are delimited by a semi-colon (`;`)
   - `\x1b`: Escape (`ESC`) character; decimal `27`
   - `\x1b[`: ANSI mode control sequence introducer (CSI)
   - ED - Erase In Display (`ESC[PsJ`): Erases some or all of the characters, according to the parameter
@@ -107,9 +109,9 @@
     - `2`: Erase all of the line; the cursor does not move
   - CUU - Cursor Up (`ESC[PnA`): Move up; stops at margin
   - CUD - Cursor Down (`ESC[PnB`): Move down; stops at margin
-  - CUF - Cursor Forward (`ESC[PnC`): Move left; stops at margin
-  - CUB - Cursor Backward (`ESC[PnD`): Move right; stops at margin
-  - DSR - Device Status Report (`ESC[Psn`): The DSR sequence requests the terminal to report its status. `Ps` specifies the type of status report. 
+  - CUF - Cursor Forward (`ESC[PnC`): Move right; stops at margin
+  - CUB - Cursor Backward (`ESC[PnD`): Move left; stops at margin
+  - DSR - Device Status Report (`ESC[Psn`): The DSR sequence requests the terminal to report its status. `Ps` specifies the type of status report.
     - The terminal responds by sending an ANSI escape sequence back to the host.
       - `ESC[5n`: "Operating Status" (imok: `ESC[0n`, sick: `ESC[3n`)
       - `ESC[6n`: "Cursor Position Report" (see CPR)
@@ -126,17 +128,17 @@
     - [VT100 Users Guide - Chapter 3: Programmer Information](https://vt100.net/docs/vt100-ug/chapter3.html)
   - [ncurses](https://en.wikipedia.org/wiki/Ncurses) uses a `terminfo` database to figure out escape sequences for a given terminal
 - `int ioctl(int fildes, unsigned long request, ...)` from `<sys/ioctl.h>`: manipulates device parameters of special files (e.g. terminals). Returns `-1` on error.
-  - `<sys/ioccom.h>`: Window/terminal size structure. This information is stored by the kernel in order to provide a consistent interface, but is not used by the kernel.
+  - `<sys/ttycom.h>`: Window/terminal size structure. This information is stored by the kernel in order to provide a consistent interface, but is not used by the kernel.
   - `request` is a 32-bit code with four packed fields: direction (3 bits), param size (13 bits), group (8 bits), command number (8 bits)
     - `TIOCGWINSZ`: Put the window size information associated with the terminal in the `winsize` structure pointed to by `ws`. The window size structure contains the number of rows and columns (and pixels if appropriate) of the devices attached to the terminal.
 - `switch (expr) { case val: ... break; }`: jumps to the matching `case` label. Without `break`, execution falls through into the next case.
-- C strings: sequences of `char` bytes terminated by a null byte (`'\0'`).
+- **C strings: sequences of `char` bytes terminated by a null byte (`'\0'`).**
   - A "string" is a `char *` that points to the first 1-byte `char`, and a `NULL` byte `'\0'` somewhere later in memory marks the end.
-  - Sentinel value: a special value that marks the end of data. `\0` is the sentinel for C strings. 
+  - Sentinel value: a special value that marks the end of data. `\0` is the sentinel for C strings.
     - String functions like `printf()` and `sscanf()` walk memory until they encounter it.
   - `sizeof(buf)`: compile-time operator; evaluates to the total size of the array in bytes.
   - `&buf[n]`: address of element `n`, yielding a `char *` that points `n` bytes into the array.
-- Debugging C on macOS:
+- **Debugging C on macOS:**
   - `if (1 || condition)`: A trick for easily enabling (`1 ||`) and disabling (`0 ||`) a condition during development.
   - `lldb`: macOS debugger equivalent to `gdb` on Linux.
     - Compile with `-g -O0` to add debug symbols and disable optimizations so variables aren't optimized away.
@@ -157,7 +159,7 @@
 - `int sscanf(const char *restrict s, const char *restrict format, ...);` from `<stdio.h>`: reads data from the character string pointed to by `s`, according to the `format`. The results from such conversions are stored through the pointer arguments
   - Returns the number of items successfully parsed
   - Scanning stops when an input character does not match such a format character or when an input conversion cannot be made
-- Memory management:
+- **Memory management:**
   - Data segment: global and static variables (like `struct editorConfig E`).
   - Text segment: the compiled machine code. Read-only.
   - Stack: Holds local variables, function arguments, and return addresses.
@@ -166,15 +168,15 @@
   - Heap: A pool of memory the program can request chunks of at runtime via `malloc`/`realloc`.
     - Persists until explicitly released with `free`.
     - Used when the size isn't known at compile time or the data needs to outlive the function that created it.
-    - The heap functions return `void *` because they don't know what type the caller plans to store. 
+    - The heap functions return `void *` because they don't know what type the caller plans to store.
     - `void *` means "pointer to anything." C automatically converts `void *` to other pointer types on assignment.
     - `void * malloc(size_t size);` from `<stdlib.h>`: allocates `size` bytes of heap memory and returns a pointer to it.
       - The contents are uninitialized and could be anything left over from a previous use of that memory.
       - Returns `NULL` if the allocation fails.
     - `void * realloc(void *ptr, size_t size);` from `<stdlib.h>`: resizes a previously `malloc`-d (or `realloc`-d) heap block at `ptr` to `size` bytes
       - Preserves existing contents up to the lesser of the old and new sizes.
-      - If `*ptr` is `NULL`, behaves like `malloc(size)`, i.e.,allocates a fresh block.
-      - May move the block to a new address to make room. 
+      - If `ptr` is `NULL`, behaves like `malloc(size)`, i.e., allocates a fresh block.
+      - May move the block to a new address to make room.
         - The old block is `free`-d automatically and the old pointer becomes dangling. ALWAYS use the pointer returned by `realloc`
       - Returns `NULL` on failure; the original block is left untouched.
     - `void free(void *ptr);` from `<stdlib.h>`: deallocates heap memory at `*ptr` so the system can reuse it.
@@ -185,33 +187,33 @@
     - `void * memcpy(void *dst, const void *src, size_t n);` from `<string.h>`: copies exactly `n` bytes from `src` to `dst`. Returns `dst`.
       - Does not look for or stop at `'\0'`, i.e., it always copies exactly `n` bytes.
       - If `src` and `dst` overlap in memory, the behavior is undefined.
-- Growable buffer: a C idiom for variable-length data 
+- **Growable buffer: a C idiom for variable-length data**
   - Start with a `NULL` pointer and zero length, `realloc` to get more memory, `memcpy` to append at the current offset, `free` when done.
   - In larger systems, you might want to track the capacity separately to avoid `realloc`-ing on every append.
-- `int snprintf(char * restrict str, size_t size, const char * restrict format, ...);` from `<stdio.h>`: writes formatted data to a string. 
+- `int snprintf(char * restrict str, size_t size, const char * restrict format, ...);` from `<stdio.h>`: writes formatted data to a string.
   - Writes at most `size - 1` bytes (plus the null terminator) to `str`.
-  - Returns the number of bytes that would have been written if `size` were large enough, not counting the null terminator. 
+  - Returns the number of bytes that would have been written if `size` were large enough, not counting the null terminator.
   - If the return value is greater than or equal to `size`, the output was truncated.
   - Always null-terminates the output (unless `size` is zero).
 - `size_t strlen(const char *s);` from `<string.h>`: returns the length of the string `s`, i.e., the number of bytes before the first `'\0'`.
   - Does not count the null terminator itself.
-- [Arrays aren't values](https://tmewett.com/c-tips/#arrays-arent-values)
+- **[Arrays aren't values](https://tmewett.com/c-tips/#arrays-arent-values)**
   - `char *p` (pointer) allocates memory only for the pointer, not the string it points to
     - `p` is reassignable, `sizeof(p)` is the size of the pointer (e.g., 8 bytes on a 64-bit system)
     - `char *p = "foo";` points `p` to a string literal, which is stored in the read-only text segment.
-    - Trying to mutate it (e.g. `p[0] = 'f';) will cause a segfault
-  - `char p[100]` (array) allocates contcontiguous memory for the whole string
+    - Trying to mutate it (e.g. `p[0] = 'f';`) will cause a segfault
+  - `char p[100]` (array) allocates contiguous memory for the whole string
     - `p` is a label for the array's address, not a pointer variable; it's not reassignable, and `sizeof(p)` is the total size of the array (e.g., 100 bytes)
-    - `char p[100] = "foo";` copies the string `"foo"` into the first 4 bytes of the array and the rest are zero-initialized. 
-    - The array is stored in the data segment and can be mutated safely.
+    - `char p[100] = "foo";` copies the string `"foo"` into the first 4 bytes of the array and the rest are zero-initialized.
+    - If declared as a local variable, the array lives on the stack; if global or static, it lives in the data segment. Either way, it can be mutated safely.
   - Array-to-pointer decay: in most expressions, an array name (e.g., `p`) is automatically converted to a pointer to its first element (e.g., `&p[0]`).
     - A function accepting a `char *` can be passed a `char p[100]`.
     - Except when it's the operand of `sizeof`, `_Alignof`, or unary `&`.
-    - Arrays inside structs don't decay, so they can be passsed by value and have their size known at compile time.
+    - Arrays inside structs don't decay, so they can be passed by value and have their size known at compile time.
 - Enumerated types (`enum`): defines a set of named integer constants
   - e.g. `enum { ONE = 1, TWO = 2 };` defines `ONE` and `TWO` as constants with values `1` and `2`. The type of these constants is `int`.
   - `enum`-s are automatically numbered sequentially, beginning with `0`, unless explicitly set, as is done above.
-  - `enum`-s (like `struct`-s) can be tagged with a name 
+  - `enum`-s (like `struct`-s) can be tagged with a name
     - e.g. `enum color { RED, GREEN, BLUE };`
 
 ```c
