@@ -1,0 +1,28 @@
+## (SIDEQUEST): RayLib: a C library for game development
+
+- **Using an external C library (i.e., anything beyond the standard library)**
+  - Header files (`.h`): contain declarations, function signatures, type definitions, constants.
+    - `#include <stdio.h>` "pastes" these declarations into the code so the preprocessor can type-check and the compiler can... [TODO]
+  - Library files (`.a` for static, `.dylib`/`.so` for dynamic): contain the compiled machine code that implements those declarations.
+    - The linker stitches your code together with the library code.
+    - Static libraries (`.a`): library code that is copied into the executable at link time, creating a self-contained executable that doesn't require the library to be present at runtime.
+    - Dynamic libraries (`.dylib` on macOS, `.so` on Linux): library code is not "copied" into the executable. Instead, the executable contains _references_ to the library, which must be present at runtime.
+- **Compilation Process**:
+  - Preprocessor: resolves `#include` directives, expands macros. Needs header files.
+  - Compiler: turns preprocessed C into object code (`.o`). Uses declarations from included headers.
+  - Linker: combines object files with library files to produce an executable. Needs the library files, i.e., the `.a` or `.dylib` file.
+- **Compiler/linker flags for external libraries:**
+  - `-I/path/to/dir`: adds a directory to the header search path.
+    - The compiler looks here for files named in `#include <...>` directives.
+  - `-L/path/to/dir`: adds a directory to the library search path.
+    - The linker looks here for library files.
+  - `-lfoo`: tells the linker to link against a library called `libfoo.a` (or `libfoo.dylib`) found in the search path.
+    - Note: `-l` + the library name, minus the `lib` prefix and file extension.
+  - These flags are only needed when headers/libraries live outside the compiler's default search paths
+    - Default includes the project directory and standard system directories (e.g., `/usr/include/`, `/usr/lib/`).
+- On macOS, `-framework Name` links against a system framework (e.g., `IOKit`, `Cocoa`, `OpenGL`).
+  - Frameworks are Apple's way of bundling headers and libraries together.
+    - E.g. raylib uses these for window management and graphics.
+- `pkg-config` (or `pkgconf`): a helper tool that looks up compiler/linker flags for installed libraries.
+  - `.pc` file: ships with a library; describes where headers and lib files live.
+  - `pkg-config --cflags --libs libname`: prints the appropriate `-I`, `-L`, `-l`, and `-framework` flags.
