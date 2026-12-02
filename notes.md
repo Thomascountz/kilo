@@ -226,4 +226,52 @@ struct winsize {
 };
 ```
 
+## A Text Viewer
 
+- `typedef`: creates an alias for a type, commonly used for structs and enums to avoid having to write `struct` or `enum` everywhere.
+  - e.g. `struct point { int x, y; };`, means you have to write `struct point p;` to declare a variable of that type.
+  - e.g. `typedef struct { int x, y; } point;`, allows you to write `point p;` without the `struct` keyword. (Note the anonymous struct; it has no tag name).
+  - e.g. `ssize_t` on my M3 Macbook is `typedef __darwin_ssize_t ssize_t;`, which is `typedef long __darwin_ssize_t;`.
+- **File I/O:**
+  - `FILE*` from `<stdio.h>`: a type which holds a pointer to a file stream
+    - Text streams: opened in text mode (e.g., `"r"`, `"w"`), where the system may perform newline translation and other processing.
+    - Binary streams: opened in binary mode (e.g., `"rb"`, `"wb"`), where data is read/written exactly as-is, with no translation.
+    - `stdin`, `stdout`, `stderr`: predefined `FILE*`s for standard input, output, and error.
+  - `FILE* fopen(const char *restrict filename, const char *restrict mode);` from `<stdio.h>`: opens a file and returns a `FILE*` stream for it.
+    - `filename`: path to the file to open
+    - `mode`: string specifying how to open the file (e.g., `"r"` (read), `"w"` (write), `"b"` (binary), `"a"` (append), etc.)
+    - Returns `*NULL` on failure (e.g., file doesn't exist, permission denied).
+  - `int fclose(FILE *stream);` from `<stdio.h>`: closes a file stream. Returns `0` on success, `EOF` (`-1`) on error.
+    - Files are closed automatically, but holding a stream open longer than necessary can lead to resource leaks and other issues.
+  - `ssize_t getline(char **restrict linep, size_t *restrict linecapp, FILE *restrict stream)`: reads a line from stream, delimeted by a newline.
+    - `char **linep`: pointer to a `char *` pointing to the "buffer" containing the `\0`-terminated line read form the file.
+      - The caller is expected to call `free(*linep)` when done with the buffer.
+    - `size_t *linecapp`: pointer to a `size_t` that will hold the capacity of the buffer (i.e., how many bytes it can hold).
+    - If `*linep` is `*NULL`, `getline` will allocate a buffer (as if via `realloc()`) automatically and `*linecapp` will be updated to the size of that buffer. 
+    - If the buffer is too small to hold the line; `getline` will `realloc()` it to a larger size and update `*linecapp` accordingly. 
+    - Returns `ssize_t` representing the number of bytes written (including the newline but not including the `\0` terminator), or `-1` on failure or `EOF`.
+- **Type Qualifiers**
+  - `const`: Restricts how a variable or pointer can be modified.
+    - `const T`: promises that the value of type `T` will not be modified
+    - `const T *p`: promises that the value pointed to by `p` will not be modified through `p`. The pointer itself can be modified to point somewhere else.
+    - `T *const p`: promises that the pointer `p` itself will not be modified to point somewhere else, but the value it points to can be modified.
+    - `const T *const p`: promises that neither the pointer `p` nor the value it points to will be modified through `p`.
+  - `restrict`: a type qualifier for pointers that promise to the compiler that, for the lifetime of the pointer, no other pointer will access the same memory. This allows for certain optimizations.
+    - e,g. In `fopen(const char *restrict filename, const char *restrict mode)`, it promises that the caller won't modify the strings through those pointers while `fopen` is using them.
+    - "TLDR: you never have to use this and you can ignore it every time you see it. If you use it correctly, you will likely realize some performance gain. If you use it incorrectly, you will realize undefined behavior." —[https://beej.us/guide/bgc/html/#restrict](https://beej.us/guide/bgc/html/#restrict)
+- **size_t vs ssize_t:**
+  - `size_t` and `ssize_t`: unsigned and signed integer types used for returning sizes or counts of bytes.
+    - `size_t`: is used for sizes of objects and is always non-negative. It's the type returned by `sizeof` and used for array indexing and loop counters. It can represent the size of any object in C, which is typically `2^64 - 1` on a 64-bit system.
+    - `ssize_t`: can also represent negative values, e.g. `-1` for errors.
+    - The exact underlying type of `size_t` and `ssize_t` can vary by platform (which is why they are typedefs rather than fixed types like `unsigned long` or `long`), but they semantically represent "this many bytes" and "this many bytes or -1 on error," respectively.
+- **ARGV and ARGC: command-line arguments**
+  - `argc` and `argv`: arguments passed to `main()`
+      - When executing a file, shells typically call `fork(2)` and `execve(2)`
+        - `pid_t fork(void);` from `<unistd.h>`: causes creation of a new process. The new process (child process) is an exact copy of the calling process (parent process), with some exceptions.
+        - `int execve(const char *path, char *const argv[], char *const envp[]);` from `<unistd.h>`: transforms the calling process into a new process.
+    - `argc`: the number of command-line arguments, including the program name itself 
+    - `argv`: an array of `char *` strings representing the command-line arguments
+      - `argv[0]` is always the program name
+      - `argv[argc]` is always `NULL`
+      - `char *argv[]` is equivalent to `char **argv` because of array-to-pointer decay
+        - Both declare `argv` as a pointer to a pointer to char. `argv` points to the first element of a `NULL`-terminated array of pointers, i.e `&argv[0]`. Each element is a string, i.e., a pointer to a `\0`-terminated array of `char`.

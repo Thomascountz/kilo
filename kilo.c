@@ -7,6 +7,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/ttycom.h>
+#include <sys/types.h>
 #include <termios.h>
 #include <unistd.h>
 
@@ -17,11 +18,19 @@
 #define CTRL_KEY(k) ((k) & 0x1f)
 
 /* data */
+
+typedef struct erow {
+  int size;    // Length of string
+  char *chars; // String
+} erow;
+
 struct editorConfig {
-  int cx, cy;
-  int screenrows;
-  int screencols;
-  struct termios orig_termios;
+  int cx, cy;                  // Cursor X and Y
+  int screenrows;              // Number of rows
+  int screencols;              // Number of columns
+  int numrows;                 // Number of lines of text
+  erow *row;                   // An array of erow
+  struct termios orig_termios; //  holds terminal config as bitflags
 };
 
 struct editorConfig E;
@@ -187,11 +196,52 @@ int getWindowSize(int *rows, int *cols) {
   }
 }
 
+/* row ops */
+
+void editorAppendRow(char *s, size_t len) {
+  E.row = realloc(E.row, sizeof(erow) * (E.numrows + 1)); // Alloc room for a new row
+
+  int at = E.numrows;
+
+  E.row[at].size = len;
+  E.row[at].chars = malloc(len + 1); // +1 for \0 terminal added below
+
+  memcpy(E.row[at].chars, s, len); // Copy len bytes from s buffer to E.row.chars
+
+  E.row[at].chars[len] = '\0'; // Add the null-terminator
+
+  E.numrows++; // Increase row count
+}
+
+/* file i/o */
+
+void editorOpen(char *filename) {
+  FILE *fp = fopen(filename, "r");
+
+  if (!fp) {
+    die("fopen");
+  }
+
+  char *line = NULL;  // A pointer to the line "buffer"
+  size_t linecap = 0; // Buffer's capacity
+  ssize_t linelen;    // Number of bytes written, including \n
+
+  while ((linelen = getline(&line, &linecap, fp)) != -1) { // May realloc()
+    while (linelen > 0 && (line[linelen - 1] == '\n' || line[linelen - 1] == '\r')) {
+      linelen--; // Don't count any trailing newlines
+    }
+    editorAppendRow(line, linelen);
+  }
+
+  free(line); // free the buffer "realloc()-ed" from getline()
+  fclose(fp);
+}
+
 /* append buffer */
 
 struct abuf {
-  char *b;
-  int len;
+  char *b; // String
+  int len; // Length of string
 };
 
 #define ABUF_INIT {NULL, 0}
@@ -199,11 +249,11 @@ struct abuf {
 void abAppend(struct abuf *ab, const char *s, int len) {
   char *new = realloc(ab->b, ab->len + len);
 
-  if (new == NULL) {
+  if (new == NULL) { // NULL indicates a potential failure
     return;
   }
 
-  memcpy(&new[ab->len], s, len);
+  memcpy(&new[ab->len], s, len); // realloc() means indices `0` through `ab->len - 1` contain the previous buffer content
 
   ab->b = new;
   ab->len += len;
@@ -217,31 +267,49 @@ void abFree(struct abuf *ab) {
 
 void editorDrawRows(struct abuf *ab) {
   int y;
-  for (y = 0; y < E.screenrows; y++) {
-    if (y == E.screenrows / 3) {
-      char welcome[80];
-      int welcomelen = snprintf(welcome, sizeof(welcome), "Kilo editor -- version %s", KILO_VERSION);
+  for (y = 0; y < E.screenrows; y++) { // For each row
 
-      if (welcomelen > E.screencols) {
-        welcomelen = E.screencols;
-      }
+    if (y >= E.numrows) { // We're finished drawing all the lines from the file
 
-      int padding = (E.screencols - welcomelen) / 2;
-      if (padding) {
+      if (E.numrows == 0 && y == E.screenrows / 3) { // We're 1/3 of the way down the screen
+        char welcome[80];
+        int welcomelen = snprintf(welcome, sizeof(welcome), "Kilo editor -- version %s", KILO_VERSION);
+
+        if (welcomelen > E.screencols) { // The welcome text is longer than the screen width
+          welcomelen = E.screencols;
+        }
+
+        int padding = (E.screencols - welcomelen) / 2;
+
+        if (padding) {
+          abAppend(ab, "~", 1);
+          padding--;
+        }
+
+        while (padding--) { // 0 is falsey
+          abAppend(ab, " ", 1);
+        }
+
+        abAppend(ab, welcome, welcomelen);
+
+      } else { // We're not 1/3 of the way down the screen
         abAppend(ab, "~", 1);
-        padding--;
       }
 
-      while (padding--) {
-        abAppend(ab, " ", 1);
-      }
+    } else { // We're not finished drawing all the lines from the file
 
-      abAppend(ab, welcome, welcomelen);
-    } else {
-      abAppend(ab, "~", 1);
+      int len = E.row[y].size;
+
+      if (len > E.screencols) { // The row's text is longer than the screen width
+        len = E.screencols;
+      };
+
+      abAppend(ab, E.row[y].chars, len);
     }
+
     abAppend(ab, "\x1b[K", 3); // Erase in Line (default: Erase to Right)
-    if (y < E.screenrows - 1) {
+
+    if (y < E.screenrows - 1) { // There's a row following this one
       abAppend(ab, "\r\n", 2);
     }
   }
@@ -339,14 +407,20 @@ void editorProcessKeypress(void) {
 void initEditor(void) {
   E.cx = 0;
   E.cy = 0;
+  E.numrows = 0;
+  E.row = NULL;
   if (getWindowSize(&E.screenrows, &E.screencols) == -1) {
     die("getWindowSize");
   }
 }
 
-int main(void) {
+int main(int argc, char *argv[]) {
   enableRawMode();
   initEditor();
+
+  if (argc >= 2) { // argc[0] is the program name
+    editorOpen(argv[1]);
+  }
 
   while (1) {
     editorRefreshScreen();
